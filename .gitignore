@@ -1,0 +1,17 @@
+# 编译产物
+cmake-build-debug/
+cmake-build-release/
+build/
+
+# 编译日志和临时文件
+_cmake_out.txt
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.user
+*.pro.user
+
+# 三方库压缩包
+third_party/*.zip
