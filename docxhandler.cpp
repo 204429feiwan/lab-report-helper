@@ -84,17 +84,12 @@ bool replaceFileAtomically(const QString &sourcePath, const QString &destPath, Q
     }
 #endif
 
-    if (QFile::exists(destPath) && !QFile::remove(destPath)) {
-        error = QStringLiteral("无法覆盖原文件（请关闭 Word 或 OneDrive 中的该文档）：%1").arg(destPath);
+    if (QFile::exists(destPath)) {
+        error = QStringLiteral("无法原子替换原文件，请关闭 Word 或 OneDrive 后重试：%1").arg(destPath);
         return false;
     }
 
     if (QFile::rename(sourcePath, destPath)) {
-        return true;
-    }
-
-    if (QFile::copy(sourcePath, destPath)) {
-        QFile::remove(sourcePath);
         return true;
     }
 
@@ -107,8 +102,8 @@ bool rebuildDocx(const QString &sourcePath, const QString &destPath, const QByte
     const QByteArray srcPath = QDir::toNativeSeparators(QFileInfo(sourcePath).absoluteFilePath()).toUtf8();
     const QByteArray dstPath = QDir::toNativeSeparators(QFileInfo(destPath).absoluteFilePath()).toUtf8();
 
-    if (QFile::exists(destPath) && !QFile::remove(destPath)) {
-        error = QStringLiteral("无法创建输出 docx");
+    if (QFile::exists(destPath)) {
+        error = QStringLiteral("临时输出文档已存在，已中止以避免覆盖：%1").arg(destPath);
         return false;
     }
 

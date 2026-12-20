@@ -802,6 +802,12 @@ void MainWindow::toggleDarkMode()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_processing) {
+        QMessageBox::information(this, QStringLiteral("正在处理"),
+                                 QStringLiteral("正在进行 API 请求或文档写入，请等待当前操作完成后再关闭。"));
+        event->ignore();
+        return;
+    }
     saveSettings();
     QMainWindow::closeEvent(event);
 }
@@ -981,6 +987,10 @@ void MainWindow::validateApiKeyInput()
 
 void MainWindow::testApiConnection()
 {
+    if (m_processing) {
+        QMessageBox::information(this, QStringLiteral("正在处理"), QStringLiteral("请等待当前操作完成后再测试 API。"));
+        return;
+    }
     if (m_apiUrlEdit->text().trimmed().isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("无法测试"), QStringLiteral("请先填写 API 地址"));
         return;
@@ -990,19 +1000,17 @@ void MainWindow::testApiConnection()
         return;
     }
 
-    m_testApiButton->setEnabled(false);
+    setProcessingEnabled(false);
     m_apiStatusLabel->setText(QStringLiteral("正在测试 API 连接……"));
-
     QString error;
     const bool ok = m_aiClient->testConnection(m_apiUrlEdit->text(), m_apiKeyEdit->text(), error);
-    m_testApiButton->setEnabled(true);
+    setProcessingEnabled(true);
 
     if (ok) {
         m_apiStatusLabel->setText(QStringLiteral("✓ API 连接成功，可以开始撰写"));
         appendLog(QStringLiteral("API 连接测试成功"), QStringLiteral("#059669"));
         return;
     }
-
     m_apiStatusLabel->setText(QStringLiteral("✗ API 连接失败，请检查网络与配置"));
     appendLog(QStringLiteral("API 连接测试失败：%1").arg(error.split(QLatin1Char('\n')).first()),
               QStringLiteral("#dc2626"));
@@ -1169,13 +1177,19 @@ bool MainWindow::validateInputs(QString &error) const
     if (QFileInfo(path).isFile()) {
         DocxReportInfo info;
         QString readError;
-        if (DocxHandler::readReportInfo(path, info, readError)) {
-            const DocxReportInfo enriched = enrichReportInfo(info);
-            if (enriched.experimentGoal.trimmed().isEmpty() && enriched.experimentEnvironment.trimmed().isEmpty()
-                && enriched.experimentContent.trimmed().isEmpty()) {
-                error = QStringLiteral("文档中未读取到实验目标 / 环境 / 内容，请先打开含题目要求的报告");
-                return false;
-            }
+        if (!DocxHandler::readReportInfo(path, info, readError)) {
+            error = QStringLiteral("无法读取 DOCX：%1").arg(readError);
+            return false;
+        }
+        const DocxReportInfo enriched = enrichReportInfo(info);
+        if (enriched.previewText.trimmed().isEmpty()) {
+            error = QStringLiteral("DOCX 没有可读取的正文内容");
+            return false;
+        }
+        if (enriched.experimentGoal.trimmed().isEmpty() && enriched.experimentEnvironment.trimmed().isEmpty()
+            && enriched.experimentContent.trimmed().isEmpty()) {
+            error = QStringLiteral("文档中未读取到实验目标 / 环境 / 内容，请先打开含题目要求的报告");
+            return false;
         }
     }
 
@@ -1534,6 +1548,10 @@ void MainWindow::processSingleFile(const QString &filePath, int fileIndex, int f
 
 void MainWindow::startProcessing()
 {
+    if (m_processing) {
+        return;
+    }
+
     QString error;
     if (!validateInputs(error)) {
         QMessageBox::warning(this, QStringLiteral("无法开始"), error);

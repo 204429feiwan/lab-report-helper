@@ -63,7 +63,7 @@ qt_import_plugins(SCJ_design_for_labbaogao
         Qt6::QSchannelBackendPlugin
 )
 
-if (WIN32 AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+if (WIN32)
     set(DEBUG_SUFFIX)
     if (MSVC AND CMAKE_BUILD_TYPE MATCHES "Debug")
         set(DEBUG_SUFFIX "d")

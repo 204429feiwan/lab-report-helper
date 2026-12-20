@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonParseError>
 #include <QNetworkAccessManager>
 #include <QNetworkProxyFactory>
 #include <QNetworkReply>
@@ -24,7 +25,8 @@ bool validateApiInputs(const QString &apiUrl, const QString &apiKey, QString &er
     }
 
     const QUrl url(trimmedUrl);
-    if (!url.isValid() || url.scheme().isEmpty()) {
+    if (!url.isValid() || url.scheme().isEmpty() || url.host().isEmpty())
+    {
         error = QStringLiteral("API 地址格式无效");
         return false;
     }
@@ -159,7 +161,12 @@ QString DeepSeekClient::postChatCompletion(const QString &apiUrl,
 
     reply->deleteLater();
 
-    const QJsonDocument doc = QJsonDocument::fromJson(responseBody);
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(responseBody, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        error = QStringLiteral("API 返回了无效 JSON：%1").arg(parseError.errorString());
+        return {};
+    }
     const QJsonArray choices = doc.object().value(QStringLiteral("choices")).toArray();
     if (choices.isEmpty()) {
         const QString apiError = doc.object().value(QStringLiteral("error"))
@@ -170,13 +177,17 @@ QString DeepSeekClient::postChatCompletion(const QString &apiUrl,
         return {};
     }
 
-    return choices.first()
-        .toObject()
-        .value(QStringLiteral("message"))
-        .toObject()
-        .value(QStringLiteral("content"))
-        .toString()
-        .trimmed();
+    const QString content = choices.first()
+                                .toObject()
+                                .value(QStringLiteral("message"))
+                                .toObject()
+                                .value(QStringLiteral("content"))
+                                .toString()
+                                .trimmed();
+    if (content.isEmpty()) {
+        error = QStringLiteral("API 返回缺少 message.content 或内容为空");
+    }
+    return content;
 }
 
 QString DeepSeekClient::generateSectionContent(const QString &apiUrl,

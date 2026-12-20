@@ -15,3 +15,9 @@ _cmake_out.txt
 
 # 三方库压缩包
 third_party/*.zip
+
+# Local machine configuration
+CMakePresets.json
+CMakeFiles/
+CMakeCache.txt
+out/
